@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ayush Pandey | Future IITian & Game Dev</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:#070b14;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;padding:12px}
+.card{width:100%;max-width:360px;background:#1e293b;border:1px solid #38bdf8;border-radius:14px;padding:14px;text-align:center;margin-bottom:12px}
+.tag{background:rgba(251,191,36,.2);color:#fbbf24;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700}
+h1{font-size:22px;margin:6px 0 4px}
+h1 span{color:#38bdf8}
+p{font-size:12px;color:#cbd5e1}
+#box{position:relative;width:100%;max-width:360px;height:480px;background:#111827;border:2px solid #38bdf8;border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;font-size:12px;font-weight:700;pointer-events:none}
+.pill{background:rgba(0,0,0,.75);padding:4px 9px;border-radius:8px;border:1px solid #334155}
+#menu{position:absolute;inset:0;background:rgba(7,11,20,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+#menu h2{color:#38bdf8;font-size:22px;margin-bottom:6px}
+#menu b{color:#fbbf24;font-size:13px;margin-bottom:14px}
+button{background:#38bdf8;color:#070b14;border:none;padding:12px 30px;font-size:15px;font-weight:900;border-radius:25px;margin-top:14px}
+.foot{margin-top:12px;font-size:11px;color:#64748b;text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+<span class="tag">FUTURE IITIAN • GAME DEVELOPER</span>
+<h1>AYUSH <span>PANDEY</span></h1>
+<p>Official Portal of <b>Ayush Bhai</b>. Coded from scratch by <b>Ayush Pandey</b>.</p>
+</div>
+<div id="box">
+<canvas id="c" width="360" height="480"></canvas>
+<div id="hud">
+<div class="pill">SCORE: <span id="sc">0</span></div>
+<div class="pill" style="color:#fbbf24">COINS: <span id="co">0</span></div>
+<div class="pill" style="color:#38bdf8">BEST: <span id="be">0</span></div>
+</div>
+<div id="menu">
+<h2 id="mt">AYUSH BHAI'S RUNNER</h2>
+<b id="mc">Created by Ayush Bhai (Ayush Pandey)</b>
+<p>Swipe Left/Right to Move<br>Swipe Up to Jump • Down to Slide</p>
+<button id="btn">PLAY GAME</button>
+</div>
+</div>
+<div class="foot">Developer: Ayush Pandey (Ayush Bhai) • © 2026</div>
+<script>
+const c=document.getElementById("c"),ctx=c.getContext("2d"),menu=document.getElementById("menu"),btn=document.getElementById("btn"),mt=document.getElementById("mt"),mc=document.getElementById("mc"),sc=document.getElementById("sc"),co=document.getElementById("co"),be=document.getElementById("be");
+let run=false,score=0,coins=0,best=localStorage.getItem("ayush_best")||0,spd=5.5,frm=0,lane=1,px=180,py=380,vy=0,jmp=false,sld=false,st=0,obs=[],cns=[],tx=0,ty=0;
+be.innerText=best;
+const L=new Array(70,180,290),T=new Array(135,180,225);
+c.addEventListener("touchstart",e=>{tx=e.touches.item(0).clientX;ty=e.touches.item(0).clientY},{passive:true});
+c.addEventListener("touchend",e=>{if(!run)return;let dx=e.changedTouches.item(0).clientX-tx,dy=e.changedTouches.item(0).clientY-ty;if(Math.abs(dx)>Math.abs(dy)){if(dx>25&&lane<2)lane++;else if(dx<-25&&lane>0)lane--}else{if(dy<-25&&!jmp){jmp=true;sld=false;vy=-13}else if(dy>25&&!jmp){sld=true;st=26}}},{passive:true});
+btn.onclick=()=>{score=0;coins=0;spd=5.5;frm=0;lane=1;px=180;py=380;jmp=false;sld=false;obs=[];cns=[];sc.innerText=0;co.innerText=0;run=true;menu.style.display="none";loop()};
+function loop(){
+if(!run)return;frm++;if(frm%8===0){score++;sc.innerText=score}if(frm%350===0)spd+=.45;
+ctx.clearRect(0,0,360,480);
+ctx.fillStyle="#070b14";ctx.fillRect(0,0,360,120);
+ctx.fillStyle="rgba(56,189,248,.35)";ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillText("CREATED BY AYUSH BHAI",180,75);
+ctx.fillStyle="#111827";ctx.fillRect(0,120,360,360);
+ctx.strokeStyle="#475569";ctx.lineWidth=3;
+for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(T[i]-12,120);ctx.lineTo(L[i]-30,480);ctx.stroke();ctx.beginPath();ctx.moveTo(T[i]+12,120);ctx.lineTo(L[i]+30,480);ctx.stroke()}
+if(frm%Math.max(42,Math.floor(88-spd*3))===0)obs.push({l:Math.floor(Math.random()*3),y:110,t:Math.random()>.35?"tr":"ba"});
+if(frm%32===0)cns.push({l:Math.floor(Math.random()*3),y:110});
+for(let i=cns.length-1;i>=0;i--){let o=cns[i];o.y+=spd;let cx=L[o.l];ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(cx,o.y,10,0,Math.PI*2);ctx.fill();if(Math.abs(cx-px)<26&&Math.abs(o.y-(py+16))<28){coins++;score+=25;co.innerText=coins;cns.splice(i,1);continue}if(o.y>500)cns.splice(i,1)}
+for(let i=obs.length-1;i>=0;i--){let o=obs[i];o.y+=spd;let ox=L[o.l];if(o.t==="tr"){ctx.fillStyle="#dc2626";ctx.fillRect(ox-26,o.y-55,52,75);ctx.fillStyle="#38bdf8";ctx.fillRect(ox-18,o.y-45,36,18)}else{ctx.fillStyle="#f97316";ctx.fillRect(ox-24,o.y-15,48,20)}if(Math.abs(ox-px)<28&&o.y>py&&o.y-32<py+36){if(o.t==="ba"&&py<345){}else{run=false;if(score>best){best=score;localStorage.setItem("ayush_best",best);be.innerText=best}mt.innerText="GAME OVER!";mc.innerHTML="Score: "+score+" | Coins: "+coins+"<br>Created by Ayush Bhai (Ayush Pandey)";btn.innerText="PLAY AGAIN";menu.style.display="flex";return}}if(o.y>520)obs.splice(i,1)}
+px+=(L[lane]-px)*.25;if(jmp){py+=vy;vy+=.78;if(py>=380){py=380;jmp=false}}if(sld){st--;if(st<=0)sld=false}
+let h=sld?18:36,dy=sld?py+18:py;ctx.fillStyle="#0284c7";ctx.fillRect(px-15,dy,30,h);
+if(!sld){ctx.fillStyle="#fde047";ctx.beginPath();ctx.arc(px,dy-8,11,0,Math.PI*2);ctx.fill();ctx.fillStyle="#ef4444";ctx.fillRect(px-11,dy-18,22,5)}
+requestAnimationFrame(loop)}
+</script>
+</body>
+</html>
