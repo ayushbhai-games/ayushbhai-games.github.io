@@ -249,8 +249,8 @@ function loop(){
   }
 
   trains.sort(function(a,b){return b.z-a.z;});
-  for(var i=trains.length-1;i>=0;i--){
-    var t=trains[i];
+  var nextTrains=[];
+  trains.forEach(function(t){
     if(!dead)t.z-=speed;
     drawTrain(t);
     if(!dead&&t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
