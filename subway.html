@@ -3,29 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>AYUSH SUBWAY SURFERS 3D</title>
+<title>SUBWAY SURFERS 3D PRO</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;user-select:none;font-family:sans-serif}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;font-family:'Segoe UI',sans-serif}
 body{overflow:hidden;background:#0f172a}
 canvas{display:block;width:100vw;height:100vh}
-#hud{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;color:#fff;font-weight:900;font-size:18px;text-shadow:2px 2px 4px #000;z-index:10}
-#jet{position:fixed;top:48px;left:14px;color:#fbbf24;font-weight:900;font-size:15px;text-shadow:2px 2px 4px #000;display:none;z-index:10}
-#tip{position:fixed;bottom:16px;width:100%;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:1px 1px 3px #000;z-index:10}
-#over{position:fixed;inset:0;background:rgba(0,0,0,0.82);display:none;flex-direction:column;justify-content:center;align-items:center;color:#fff;z-index:20;gap:14px}
-#over h1{font-size:34px;color:#f87171}
-#over button{background:#38bdf8;color:#000;border:none;padding:12px 28px;border-radius:25px;font-size:18px;font-weight:900}
+#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:900;font-size:18px;text-shadow:2px 2px 4px #000;z-index:10}
+.badge{background:rgba(15,23,42,0.75);border:2px solid #38bdf8;padding:5px 14px;border-radius:20px}
+#jet{position:fixed;top:54px;left:14px;color:#fbbf24;font-weight:900;font-size:15px;text-shadow:2px 2px 4px #000;display:none;z-index:10}
+#tip{position:fixed;bottom:14px;width:100%;text-align:center;color:#fff;font-size:12px;font-weight:700;text-shadow:1px 1px 3px #000;z-index:10}
+#over{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;flex-direction:column;justify-content:center;align-items:center;color:#fff;z-index:20;gap:14px}
+#over h1{font-size:36px;color:#f87171;letter-spacing:1px}
+#over button{background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;border:none;padding:13px 32px;border-radius:28px;font-size:18px;font-weight:900;box-shadow:0 4px 15px rgba(56,189,248,0.5)}
 </style>
 </head>
 <body>
 <div id="hud">
-  <div>SCORE: <span id="sc">0</span></div>
-  <div>🪙 <span id="cn">0</span></div>
+  <div class="badge">SCORE: <span id="sc">0</span></div>
+  <div class="badge">🪙 <span id="cn">0</span></div>
 </div>
 <div id="jet">🚀 JETPACK FLYING!</div>
-<div id="tip">Swipe: Left/Right/Up/Down • Double Tap: Jetpack</div>
+<div id="tip">Swipe / Arrow Keys • Double Tap / Space: Jetpack</div>
 <div id="over">
   <h1>BUSTED!</h1>
-  <p id="final">Score: 0 | Coins: 0</p>
+  <p id="final" style="font-size:18px">Score: 0 | Coins: 0</p>
   <button onclick="resetGame()">PLAY AGAIN</button>
 </div>
 <canvas id="c"></canvas>
@@ -35,43 +36,71 @@ const c=document.getElementById("c"),ctx=c.getContext("2d");
 let W=c.width=innerWidth,H=c.height=innerHeight;
 addEventListener("resize",()=>{W=c.width=innerWidth;H=c.height=innerHeight});
 
-let lane=1,curX=1,jumpY=0,vy=0,jumping=false,sliding=false,slideT=0,jetT=0;
-let score=0,coins=0,speed=0.016,dead=false,guardZ=0.12,tick=0;
+// Built-in Sound Effects (Zero external files!)
+const AudioCtx=window.AudioContext||window.webkitAudioContext;
+let actx=null;
+function beep(freq,type,dur,vol){
+  try{
+    if(!actx)actx=new AudioCtx();
+    if(actx.state==="suspended")actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type;o.frequency.setValueAtTime(freq,actx.currentTime);
+    g.gain.setValueAtTime(vol||0.12,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
+    o.connect(g);g.connect(actx.destination);
+    o.start();o.stop(actx.currentTime+dur);
+  }catch(e){}
+}
+function sfxCoin(){beep(980,"sine",0.09,0.12);setTimeout(()=>beep(1320,"sine",0.12,0.12),45)}
+function sfxJump(){beep(260,"triangle",0.18,0.15);setTimeout(()=>beep(420,"triangle",0.14,0.12),60)}
+function sfxJet(){beep(150,"sawtooth",0.45,0.14)}
+function sfxBust(){beep(2200,"square",0.12,0.15);setTimeout(()=>beep(1800,"square",0.22,0.15),140)}
+
+let lane=1,curX=1,groundY=0,jumpY=0,vy=0,jumping=false,sliding=false,slideT=0,jetT=0;
+let score=0,coins=0,speed=0.015,dead=false,guardZ=0.14,tick=0;
 let trains=[],coinList=[],spawnT=0;
 
 function proj(l,z,y){
-  // 3D perspective projection (z: 0 = near player, 1 = horizon)
   const p=1/(1+z*4.2);
-  const hy=H*0.36;
-  const sy=hy+(H*0.86-hy)*p - y*p*190;
-  const laneOffset=(l-1)*W*0.31*p;
-  const sx=W/2+laneOffset;
+  const hy=H*0.35;
+  const sy=hy+(H*0.87-hy)*p - y*p*195;
+  const sx=W/2+(l-1)*W*0.31*p;
   return {x:sx,y:sy,s:p};
 }
 
 function spawn(){
   const tl=Math.floor(Math.random()*3);
-  const cols=["#ef4444","#22c55e","#3b82f6","#f59e0b"];
-  trains.push({l:tl,z:1.0,c:cols.at(Math.floor(Math.random()*cols.length))});
-  const cl=(tl+1)%3;
-  for(let i=0;i<4;i++){
-    coinList.push({l:cl,z:1.0+i*0.07,y:jetT>0?1.35:0.25});
+  const hasRamp=Math.random()<0.45;
+  const cols=["#dc2626","#16a34a","#2563eb","#d97706"];
+  trains.push({l:tl,z:1.05,len:0.24,ramp:hasRamp,c:cols.at(Math.floor(Math.random()*cols.length))});
+
+  // Spawn coins either on roof or in another lane
+  const cl=hasRamp?tl:(tl+1)%3;
+  const cy=jetT>0?1.45:(hasRamp?0.85:0.22);
+  for(let i=0;i<5;i++){
+    coinList.push({l:cl,z:1.05+i*0.055,y:cy});
   }
 }
 
 function activateJet(){
   if(dead||jetT>0)return;
-  jetT=320;
+  jetT=340;sfxJet();
   document.getElementById("jet").style.display="block";
 }
 
 function resetGame(){
-  trains=[];coinList=[];lane=1;curX=1;jumpY=0;vy=0;jumping=false;sliding=false;jetT=0;
-  score=0;coins=0;speed=0.016;dead=false;guardZ=0.12;
+  trains=[];coinList=[];lane=1;curX=1;groundY=0;jumpY=0;vy=0;jumping=false;sliding=false;jetT=0;
+  score=0;coins=0;speed=0.015;dead=false;guardZ=0.14;
   document.getElementById("jet").style.display="none";
   document.getElementById("over").style.display="none";
 }
 
+function moveLeft(){if(!dead&&lane>0){lane--;beep(320,"sine",0.07,0.08)}}
+function moveRight(){if(!dead&&lane<2){lane++;beep(320,"sine",0.07,0.08)}}
+function doJump(){if(!dead&&jetT<=0&&!jumping){vy=0.072;jumping=true;sliding=false;sfxJump()}}
+function doSlide(){if(!dead&&jetT<=0&&!sliding){sliding=true;slideT=36;if(jumping)vy=-0.06;beep(190,"sine",0.12,0.1)}}
+
+// Touch & Keyboard Controls (Mobile + CrazyGames PC support)
 let sx=0,sy=0,lastTap=0;
 addEventListener("touchstart",e=>{
   const now=Date.now();
@@ -80,70 +109,127 @@ addEventListener("touchstart",e=>{
   sx=e.touches.item(0).clientX;sy=e.touches.item(0).clientY;
 });
 addEventListener("touchend",e=>{
-  if(dead)return;
   const dx=e.changedTouches.item(0).clientX-sx,dy=e.changedTouches.item(0).clientY-sy;
-  if(Math.abs(dx)>Math.abs(dy)){
-    if(dx>25&&lane<2)lane++;
-    if(dx<-25&&lane>0)lane--;
-  }else if(jetT<=0){
-    if(dy<-25&&!jumping){vy=0.068;jumping=true}
-    if(dy>25&&!sliding){sliding=true;slideT=38}
-  }
+  if(Math.abs(dx)>Math.abs(dy)){if(dx>22)moveRight();if(dx<-22)moveLeft();}
+  else{if(dy<-22)doJump();if(dy>22)doSlide();}
+});
+addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft"||e.key==="a")moveLeft();
+  if(e.key==="ArrowRight"||e.key==="d")moveRight();
+  if(e.key==="ArrowUp"||e.key==="w")doJump();
+  if(e.key==="ArrowDown"||e.key==="s")doSlide();
+  if(e.key===" ")activateJet();
 });
 
 function drawTrain(t){
   const f=proj(t.l,t.z,0);
-  const b=proj(t.l,t.z+0.18,0);
-  const fw=W*0.24*f.s,fh=H*0.28*f.s;
-  const bw=W*0.24*b.s,bh=H*0.28*b.s;
+  const b=proj(t.l,t.z+t.len,0);
+  const fw=W*0.24*f.s,fh=H*0.27*f.s;
+  const bw=W*0.24*b.s,bh=H*0.27*b.s;
 
-  // Roof & Body
-  ctx.fillStyle=t.c;
+  // Roof (Walkable surface!)
+  ctx.fillStyle="#94a3b8";
   ctx.beginPath();
   ctx.moveTo(f.x-fw/2,f.y-fh);ctx.lineTo(f.x+fw/2,f.y-fh);
   ctx.lineTo(b.x+bw/2,b.y-bh);ctx.lineTo(b.x-bw/2,b.y-bh);
   ctx.closePath();ctx.fill();
 
-  // Front face
+  // Front Body
+  ctx.fillStyle=t.c;
   ctx.fillRect(f.x-fw/2,f.y-fh,fw,fh);
   ctx.strokeStyle="#0f172a";ctx.lineWidth=2*f.s;
   ctx.strokeRect(f.x-fw/2,f.y-fh,fw,fh);
 
-  // Windshield & Headlights
-  ctx.fillStyle="#bae6fd";
-  ctx.fillRect(f.x-fw*0.36,f.y-fh*0.82,fw*0.72,fh*0.32);
-  ctx.fillStyle="#fef08a";
-  ctx.beginPath();ctx.arc(f.x-fw*0.28,f.y-fh*0.2,fw*0.09,0,6.28);ctx.fill();
-  ctx.beginPath();ctx.arc(f.x+fw*0.28,f.y-fh*0.2,fw*0.09,0,6.28);ctx.fill();
+  if(t.ramp){
+    // Yellow Climbable Ramp on front of train
+    const rf=proj(t.l,Math.max(-0.05,t.z-0.08),0);
+    const rfw=W*0.23*rf.s;
+    ctx.fillStyle="#facc15";
+    ctx.beginPath();
+    ctx.moveTo(rf.x-rfw/2,rf.y);ctx.lineTo(rf.x+rfw/2,rf.y);
+    ctx.lineTo(f.x+fw/2,f.y-fh);ctx.lineTo(f.x-fw/2,f.y-fh);
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#854d0e";ctx.stroke();
+  }else{
+    // Windshield & Headlights
+    ctx.fillStyle="#bae6fd";
+    ctx.fillRect(f.x-fw*0.36,f.y-fh*0.82,fw*0.72,fh*0.32);
+    ctx.fillStyle="#fef08a";
+    ctx.beginPath();ctx.arc(f.x-fw*0.28,f.y-fh*0.2,fw*0.09,0,6.28);ctx.fill();
+    ctx.beginPath();ctx.arc(f.x+fw*0.28,f.y-fh*0.2,fw*0.09,0,6.28);ctx.fill();
+  }
+}
+
+function drawRunner(x,y,s,swing,isSliding,hasJet){
+  const h=(isSliding?48:96)*s,w=42*s;
+  // Legs (animated running stride)
+  if(!isSliding){
+    ctx.fillStyle="#1e3a8a";
+    ctx.fillRect(x-w*0.32,y-h*0.38+swing*8*s,w*0.26,h*0.38);
+    ctx.fillRect(x+w*0.06,y-h*0.38-swing*8*s,w*0.26,h*0.38);
+    // Sneakers
+    ctx.fillStyle="#ef4444";
+    ctx.fillRect(x-w*0.35,y-6*s+swing*8*s,w*0.3,7*s);
+    ctx.fillRect(x+w*0.05,y-6*s-swing*8*s,w*0.3,7*s);
+  }
+  // Jetpack Flame
+  if(hasJet){
+    ctx.fillStyle="#f97316";
+    ctx.beginPath();ctx.moveTo(x-12*s,y-h*0.35);ctx.lineTo(x+12*s,y-h*0.35);ctx.lineTo(x,y+24*s+Math.random()*14);ctx.fill();
+  }
+  // Jacket & Arms
+  ctx.fillStyle="#0284c7";
+  ctx.fillRect(x-w*0.42,y-h*0.72,w*0.84,h*0.38);
+  ctx.fillStyle="#fde047";
+  ctx.fillRect(x-w*0.58,y-h*0.7-swing*7*s,w*0.16,h*0.32);
+  ctx.fillRect(x+w*0.42,y-h*0.7+swing*7*s,w*0.16,h*0.32);
+  // Head & Red Cap
+  ctx.beginPath();ctx.arc(x,y-h*0.84,w*0.35,0,6.28);ctx.fill();
+  ctx.fillStyle="#dc2626";
+  ctx.fillRect(x-w*0.4,y-h*0.98,w*0.8,h*0.13);
 }
 
 function loop(){
   requestAnimationFrame(loop);
-  const hy=H*0.36;
+  const hy=H*0.35;
 
-  // Sky Gradient
+  // Sky
   const sky=ctx.createLinearGradient(0,0,0,hy);
-  sky.addColorStop(0,"#0284c7");sky.addColorStop(1,"#7dd3fc");
+  sky.addColorStop(0,"#0369a1");sky.addColorStop(1,"#7dd3fc");
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,hy);
 
-  // City Buildings on horizon
-  for(let i=0;i<9;i++){
-    const bx=i*(W/8)-20,bh=45+((i*37)%65);
-    ctx.fillStyle=i%2===0?"#1e3a8a":"#312e81";
-    ctx.fillRect(bx,hy-bh,W/9,bh);
+  // Horizon City Skyline with Lit Windows
+  for(let i=0;i<10;i++){
+    const bx=i*(W/9)-15,bh=45+((i*41)%65);
+    ctx.fillStyle=i%2===0?"#1e293b":"#312e81";
+    ctx.fillRect(bx,hy-bh,W/9.5,bh);
+    ctx.fillStyle="#fef08a";
+    for(let wy=hy-bh+8;wy<hy-10;wy+=14){
+      ctx.fillRect(bx+8,wy,5,7);ctx.fillRect(bx+20,wy,5,7);
+    }
   }
 
-  // Ground
-  ctx.fillStyle="#334155";ctx.fillRect(0,hy,W,H-hy);
+  // Side Greenery & Track Bed
+  ctx.fillStyle="#15803d";ctx.fillRect(0,hy,W,H-hy);
+  ctx.fillStyle="#334155";
+  ctx.beginPath();
+  ctx.moveTo(W*0.34,hy);ctx.lineTo(W*0.66,hy);ctx.lineTo(W*1.08,H);ctx.lineTo(-W*0.08,H);
+  ctx.closePath();ctx.fill();
 
-  // 3 Railway Tracks & Moving Sleepers
+  // Moving Sleepers, Trees & Street Lights
   for(let z=1;z>0;z-=0.05){
     const sz=(z+(tick*speed)%0.05);
     const p=proj(1,sz,0);
     const rw=W*0.88*p.s;
-    ctx.fillStyle="#78350f";
-    ctx.fillRect(W/2-rw/2,p.y,rw,5*p.s);
+    ctx.fillStyle="#78350f";ctx.fillRect(W/2-rw/2,p.y,rw,5*p.s);
+    // Trees on sides
+    const txL=W/2-rw*0.68,txR=W/2+rw*0.68;
+    ctx.fillStyle="#166534";
+    ctx.beginPath();ctx.arc(txL,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
+    ctx.beginPath();ctx.arc(txR,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
   }
+
+  // 3 Steel Rails
   for(let l=0;l<3;l++){
     const p1=proj(l,1,0),p2=proj(l,0,0);
     [-0.07,0.07].forEach(off=>{
@@ -152,86 +238,24 @@ function loop(){
     });
   }
 
+  // Check if player is on top of a Train Roof!
+  let onRoof=false;
+  trains.forEach(t=>{
+    if(t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
+      if(t.ramp&&t.z>-0.03&&jumpY<0.72)jumpY=0.72;
+      if(jumpY>=0.65){onRoof=true;groundY=0.72}
+    }
+  });
+  if(!onRoof)groundY=0;
+
   if(!dead){
-    tick++;score++;speed=0.015+Math.min(0.015,score*0.000004);
+    tick++;score++;speed=0.015+Math.min(0.016,score*0.000004);
     document.getElementById("sc").innerText=Math.floor(score/3);
     document.getElementById("cn").innerText=coins;
 
     curX+=(lane-curX)*0.22;
     if(jetT>0){
-      jetT--;jumpY+=(1.35-jumpY)*0.15;
+      jetT--;jumpY+=(1.45-jumpY)*0.15;
       if(jetT<=0)document.getElementById("jet").style.display="none";
-    }else if(jumping){
-      jumpY+=vy;vy-=0.0045;
-      if(jumpY<=0){jumpY=0;jumping=false}
-    }
-    if(sliding){slideT--;if(slideT<=0)sliding=false}
-
-    spawnT++;
-    if(spawnT>Math.max(32,65-Math.floor(score/120))){spawn();spawnT=0}
-  }
-
-  // Sort & Draw Trains (far to near)
-  trains.sort((a,b)=>b.z-a.z);
-  for(let i=trains.length-1;i>=0;i--){
-    const t=trains.at(i);
-    if(!dead)t.z-=speed;
-    drawTrain(t);
-    if(!dead&&t.l===lane&&t.z<0.07&&t.z>-0.08&&jumpY<0.75){
-      dead=true;guardZ=0.02;
-      document.getElementById("final").innerText="Score: "+Math.floor(score/3)+" | Coins: "+coins;
-      document.getElementById("over").style.display="flex";
-    }
-    if(t.z<-0.2)trains.splice(i,1);
-  }
-
-  // Draw Coins
-  for(let i=coinList.length-1;i>=0;i--){
-    const cn=coinList.at(i);
-    if(!dead)cn.z-=speed;
-    const cp=proj(cn.l,Math.max(0,cn.z),cn.y);
-    ctx.fillStyle="#facc15";ctx.beginPath();ctx.arc(cp.x,cp.y,15*cp.s,0,6.28);ctx.fill();
-    ctx.strokeStyle="#ca8a04";ctx.lineWidth=2;ctx.stroke();
-    if(!dead&&cn.l===lane&&Math.abs(cn.z)<0.07&&Math.abs(cn.y-jumpY)<0.6){
-      coins++;coinList.splice(i,1);continue;
-    }
-    if(cn.z<-0.15)coinList.splice(i,1);
-  }
-
-  // Draw Player (Ayush)
-  const bob=(!jumping&&!sliding&&jetT<=0)?Math.abs(Math.sin(tick*0.25))*0.06:0;
-  const pp=proj(curX,0,jumpY+bob);
-  const ph=(sliding?48:95)*pp.s,pw=44*pp.s;
-
-  // Shadow
-  const sp=proj(curX,0,0);
-  ctx.fillStyle="rgba(0,0,0,0.4)";ctx.beginPath();ctx.ellipse(sp.x,sp.y,26*sp.s,9*sp.s,0,0,6.28);ctx.fill();
-
-  // Jetpack Flame
-  if(jetT>0){
-    ctx.fillStyle="#f97316";
-    ctx.beginPath();ctx.moveTo(pp.x-12,pp.y-ph*0.3);ctx.lineTo(pp.x+12,pp.y-ph*0.3);ctx.lineTo(pp.x,pp.y+25+Math.random()*15);ctx.fill();
-  }
-
-  // Body & Cap
-  ctx.fillStyle="#0284c7";ctx.fillRect(pp.x-pw/2,pp.y-ph*0.65,pw,ph*0.65);
-  ctx.fillStyle="#fde047";ctx.beginPath();ctx.arc(pp.x,pp.y-ph*0.8,pw*0.38,0,6.28);ctx.fill();
-  ctx.fillStyle="#ef4444";ctx.fillRect(pp.x-pw*0.42,pp.y-ph*0.95,pw*0.84,ph*0.14);
-
-  // Chasing Guard & Dog behind player
-  if(!dead&&guardZ>-0.08)guardZ-=0.0005;
-  if(guardZ>-0.09){
-    const gp=proj(curX,Math.max(-0.07,guardZ),Math.abs(Math.sin(tick*0.28))*0.05);
-    ctx.fillStyle="#1e3a8a";ctx.fillRect(gp.x-24*gp.s,gp.y-95*gp.s,48*gp.s,95*gp.s);
-    ctx.fillStyle="#fbbf24";ctx.fillRect(gp.x-20*gp.s,gp.y-105*gp.s,40*gp.s,12*gp.s);
-    // Dog
-    ctx.fillStyle="#92400e";ctx.fillRect(gp.x+32*gp.s,gp.y-32*gp.s,28*gp.s,32*gp.s);
-  }
-
-  // Controls Reminder
-  if(dead){ctx.fillStyle="#f87171";ctx.font="bold 22px sans-serif";ctx.textAlign="center";ctx.fillText("CAUGHT BY GUARD!",W/2,hy-15)}
-}
-loop();
-</script>
-</body>
-</html>
+    }else if(jumping||jumpY>groundY){
+      jumpY+=vy;vy-=0.0046;
