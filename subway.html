@@ -32,17 +32,17 @@ canvas{display:block;width:100vw;height:100vh}
 <canvas id="c"></canvas>
 
 <script>
-const c=document.getElementById("c"),ctx=c.getContext("2d");
-let W=c.width=innerWidth,H=c.height=innerHeight;
-addEventListener("resize",()=>{W=c.width=innerWidth;H=c.height=innerHeight});
+var c=document.getElementById("c"),ctx=c.getContext("2d");
+var W=c.width=window.innerWidth,H=c.height=window.innerHeight;
+window.addEventListener("resize",function(){W=c.width=window.innerWidth;H=c.height=window.innerHeight;});
 
-const AudioCtx=window.AudioContext||window.webkitAudioContext;
-let actx=null;
+var AudioCtx=window.AudioContext||window.webkitAudioContext;
+var actx=null;
 function beep(freq,type,dur,vol){
   try{
     if(!actx)actx=new AudioCtx();
     if(actx.state==="suspended")actx.resume();
-    const o=actx.createOscillator(),g=actx.createGain();
+    var o=actx.createOscillator(),g=actx.createGain();
     o.type=type;o.frequency.setValueAtTime(freq,actx.currentTime);
     g.gain.setValueAtTime(vol||0.12,actx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
@@ -50,31 +50,32 @@ function beep(freq,type,dur,vol){
     o.start();o.stop(actx.currentTime+dur);
   }catch(e){}
 }
-function sfxCoin(){beep(980,"sine",0.09,0.12);setTimeout(()=>beep(1320,"sine",0.12,0.12),45)}
-function sfxJump(){beep(260,"triangle",0.18,0.15);setTimeout(()=>beep(420,"triangle",0.14,0.12),60)}
-function sfxJet(){beep(150,"sawtooth",0.45,0.14)}
-function sfxBust(){beep(2200,"square",0.12,0.15);setTimeout(()=>beep(1800,"square",0.22,0.15),140)}
+function sfxCoin(){beep(980,"sine",0.09,0.12);setTimeout(function(){beep(1320,"sine",0.12,0.12);},45);}
+function sfxJump(){beep(260,"triangle",0.18,0.15);setTimeout(function(){beep(420,"triangle",0.14,0.12);},60);}
+function sfxJet(){beep(150,"sawtooth",0.45,0.14);}
+function sfxBust(){beep(2200,"square",0.12,0.15);setTimeout(function(){beep(1800,"square",0.22,0.15);},140);}
 
-let lane=1,curX=1,groundY=0,jumpY=0,vy=0,jumping=false,sliding=false,slideT=0,jetT=0;
-let score=0,coins=0,speed=0.015,dead=false,guardZ=0.14,tick=0;
-let trains=[],coinList=[],spawnT=0;
+var lane=1,curX=1,groundY=0,jumpY=0,vy=0,jumping=false,sliding=false,slideT=0,jetT=0;
+var score=0,coins=0,speed=0.015,dead=false,guardZ=0.14,tick=0;
+var trains=[],coinList=[],spawnT=0;
 
 function proj(l,z,y){
-  const p=1/(1+z*4.2);
-  const hy=H*0.35;
-  const sy=hy+(H*0.87-hy)*p - y*p*195;
-  const sx=W/2+(l-1)*W*0.31*p;
+  var p=1/(1+z*4.2);
+  var hy=H*0.35;
+  var sy=hy+(H*0.87-hy)*p - y*p*195;
+  var sx=W/2+(l-1)*W*0.31*p;
   return {x:sx,y:sy,s:p};
 }
 
 function spawn(){
-  const tl=Math.floor(Math.random()*3);
-  const hasRamp=Math.random()<0.45;
-  const cols=["#dc2626","#16a34a","#2563eb","#d97706"];
-  trains.push({l:tl,z:1.05,len:0.24,ramp:hasRamp,c:cols.at(Math.floor(Math.random()*cols.length))});
-  const cl=hasRamp?tl:(tl+1)%3;
-  const cy=jetT>0?1.45:(hasRamp?0.85:0.22);
-  for(let i=0;i<5;i++){
+  var tl=Math.floor(Math.random()*3);
+  var hasRamp=Math.random()<0.45;
+  var r=Math.random();
+  var col=r<0.25?"#dc2626":(r<0.5?"#16a34a":(r<0.75?"#2563eb":"#d97706"));
+  trains.push({l:tl,z:1.05,len:0.24,ramp:hasRamp,c:col});
+  var cl=hasRamp?tl:(tl+1)%3;
+  var cy=jetT>0?1.45:(hasRamp?0.85:0.22);
+  for(var i=0;i<5;i++){
     coinList.push({l:cl,z:1.05+i*0.055,y:cy});
   }
 }
@@ -92,24 +93,24 @@ function resetGame(){
   document.getElementById("over").style.display="none";
 }
 
-function moveLeft(){if(!dead&&lane>0){lane--;beep(320,"sine",0.07,0.08)}}
-function moveRight(){if(!dead&&lane<2){lane++;beep(320,"sine",0.07,0.08)}}
-function doJump(){if(!dead&&jetT<=0&&!jumping){vy=0.072;jumping=true;sliding=false;sfxJump()}}
-function doSlide(){if(!dead&&jetT<=0&&!sliding){sliding=true;slideT=36;if(jumping)vy=-0.06;beep(190,"sine",0.12,0.1)}}
+function moveLeft(){if(!dead&&lane>0){lane--;beep(320,"sine",0.07,0.08);}}
+function moveRight(){if(!dead&&lane<2){lane++;beep(320,"sine",0.07,0.08);}}
+function doJump(){if(!dead&&jetT<=0&&!jumping){vy=0.072;jumping=true;sliding=false;sfxJump();}}
+function doSlide(){if(!dead&&jetT<=0&&!sliding){sliding=true;slideT=36;if(jumping)vy=-0.06;beep(190,"sine",0.12,0.1);}}
 
-let sx=0,sy=0,lastTap=0;
-addEventListener("touchstart",e=>{
-  const now=Date.now();
+var sx=0,sy=0,lastTap=0;
+window.addEventListener("touchstart",function(e){
+  var now=Date.now();
   if(now-lastTap<300)activateJet();
   lastTap=now;
   sx=e.touches.item(0).clientX;sy=e.touches.item(0).clientY;
 });
-addEventListener("touchend",e=>{
-  const dx=e.changedTouches.item(0).clientX-sx,dy=e.changedTouches.item(0).clientY-sy;
+window.addEventListener("touchend",function(e){
+  var dx=e.changedTouches.item(0).clientX-sx,dy=e.changedTouches.item(0).clientY-sy;
   if(Math.abs(dx)>Math.abs(dy)){if(dx>22)moveRight();if(dx<-22)moveLeft();}
   else{if(dy<-22)doJump();if(dy>22)doSlide();}
 });
-addEventListener("keydown",e=>{
+window.addEventListener("keydown",function(e){
   if(e.key==="ArrowLeft"||e.key==="a")moveLeft();
   if(e.key==="ArrowRight"||e.key==="d")moveRight();
   if(e.key==="ArrowUp"||e.key==="w")doJump();
@@ -118,10 +119,10 @@ addEventListener("keydown",e=>{
 });
 
 function drawTrain(t){
-  const f=proj(t.l,t.z,0);
-  const b=proj(t.l,t.z+t.len,0);
-  const fw=W*0.24*f.s,fh=H*0.27*f.s;
-  const bw=W*0.24*b.s,bh=H*0.27*b.s;
+  var f=proj(t.l,t.z,0);
+  var b=proj(t.l,t.z+t.len,0);
+  var fw=W*0.24*f.s,fh=H*0.27*f.s;
+  var bw=W*0.24*b.s,bh=H*0.27*b.s;
 
   ctx.fillStyle="#94a3b8";
   ctx.beginPath();
@@ -135,8 +136,8 @@ function drawTrain(t){
   ctx.strokeRect(f.x-fw/2,f.y-fh,fw,fh);
 
   if(t.ramp){
-    const rf=proj(t.l,Math.max(-0.05,t.z-0.08),0);
-    const rfw=W*0.23*rf.s;
+    var rf=proj(t.l,Math.max(-0.05,t.z-0.08),0);
+    var rfw=W*0.23*rf.s;
     ctx.fillStyle="#facc15";
     ctx.beginPath();
     ctx.moveTo(rf.x-rfw/2,rf.y);ctx.lineTo(rf.x+rfw/2,rf.y);
@@ -153,7 +154,7 @@ function drawTrain(t){
 }
 
 function drawRunner(x,y,s,swing,isSliding,hasJet){
-  const h=(isSliding?48:96)*s,w=42*s;
+  var h=(isSliding?48:96)*s,w=42*s;
   if(!isSliding){
     ctx.fillStyle="#1e3a8a";
     ctx.fillRect(x-w*0.32,y-h*0.38+swing*8*s,w*0.26,h*0.38);
@@ -178,18 +179,18 @@ function drawRunner(x,y,s,swing,isSliding,hasJet){
 
 function loop(){
   requestAnimationFrame(loop);
-  const hy=H*0.35;
+  var hy=H*0.35;
 
-  const sky=ctx.createLinearGradient(0,0,0,hy);
+  var sky=ctx.createLinearGradient(0,0,0,hy);
   sky.addColorStop(0,"#0369a1");sky.addColorStop(1,"#7dd3fc");
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,hy);
 
-  for(let i=0;i<10;i++){
-    const bx=i*(W/9)-15,bh=45+((i*41)%65);
+  for(var i=0;i<10;i++){
+    var bx=i*(W/9)-15,bh=45+((i*41)%65);
     ctx.fillStyle=i%2===0?"#1e293b":"#312e81";
     ctx.fillRect(bx,hy-bh,W/9.5,bh);
     ctx.fillStyle="#fef08a";
-    for(let wy=hy-bh+8;wy<hy-10;wy+=14){
+    for(var wy=hy-bh+8;wy<hy-10;wy+=14){
       ctx.fillRect(bx+8,wy,5,7);ctx.fillRect(bx+20,wy,5,7);
     }
   }
@@ -200,30 +201,30 @@ function loop(){
   ctx.moveTo(W*0.34,hy);ctx.lineTo(W*0.66,hy);ctx.lineTo(W*1.08,H);ctx.lineTo(-W*0.08,H);
   ctx.closePath();ctx.fill();
 
-  for(let z=1;z>0;z-=0.05){
-    const sz=(z+(tick*speed)%0.05);
-    const p=proj(1,sz,0);
-    const rw=W*0.88*p.s;
+  for(var z=1;z>0;z-=0.05){
+    var sz=(z+(tick*speed)%0.05);
+    var p=proj(1,sz,0);
+    var rw=W*0.88*p.s;
     ctx.fillStyle="#78350f";ctx.fillRect(W/2-rw/2,p.y,rw,5*p.s);
-    const txL=W/2-rw*0.68,txR=W/2+rw*0.68;
+    var txL=W/2-rw*0.68,txR=W/2+rw*0.68;
     ctx.fillStyle="#166534";
     ctx.beginPath();ctx.arc(txL,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
     ctx.beginPath();ctx.arc(txR,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
   }
 
-  for(let l=0;l<3;l++){
-    const p1=proj(l,1,0),p2=proj(l,0,0);
-    [-0.07,0.07].forEach(off=>{
+  for(var l=0;l<3;l++){
+    var p1=proj(l,1,0),p2=proj(l,0,0);
+    [-0.07,0.07].forEach(function(off){
       ctx.strokeStyle="#e2e8f0";ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(p1.x+off*W*0.15,p1.y);ctx.lineTo(p2.x+off*W*0.9,p2.y);ctx.stroke();
     });
   }
 
-  let onRoof=false;
-  trains.forEach(t=>{
+  var onRoof=false;
+  trains.forEach(function(t){
     if(t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
       if(t.ramp&&t.z>-0.03&&jumpY<0.72)jumpY=0.72;
-      if(jumpY>=0.65){onRoof=true;groundY=0.72}
+      if(jumpY>=0.65){onRoof=true;groundY=0.72;}
     }
   });
   if(!onRoof)groundY=0;
@@ -239,29 +240,20 @@ function loop(){
       if(jetT<=0)document.getElementById("jet").style.display="none";
     }else if(jumping||jumpY>groundY){
       jumpY+=vy;vy-=0.0046;
-      if(jumpY<=groundY){jumpY=groundY;jumping=false;vy=0}
+      if(jumpY<=groundY){jumpY=groundY;jumping=false;vy=0;}
     }
-    if(sliding){slideT--;if(slideT<=0)sliding=false}
+    if(sliding){slideT--;if(slideT<=0)sliding=false;}
 
     spawnT++;
-    if(spawnT>Math.max(34,68-Math.floor(score/120))){spawn();spawnT=0}
+    if(spawnT>Math.max(34,68-Math.floor(score/120))){spawn();spawnT=0;}
   }
 
-  trains.sort((a,b)=>b.z-a.z);
-  for(let i=trains.length-1;i>=0;i--){
-    const t=trains.at(i);
+  trains.sort(function(a,b){return b.z-a.z;});
+  for(var i=trains.length-1;i>=0;i--){
+    var t=trains[i];
     if(!dead)t.z-=speed;
     drawTrain(t);
     if(!dead&&t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
       if(!t.ramp&&jumpY<0.62){
         dead=true;guardZ=0.02;sfxBust();
         document.getElementById("final").innerText="Score: "+Math.floor(score/3)+" | Coins: "+coins;
-        document.getElementById("over").style.display="flex";
-      }
-    }
-    if(t.z+t.len<-0.15)trains.splice(i,1);
-  }
-
-  for(let i=coinList.length-1;i>=0;i--){
-    const cn=coinList.at(i);
-    if(!dead)cn.z-=speed;
