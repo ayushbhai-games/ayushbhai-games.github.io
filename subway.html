@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SUBWAY SURFERS 3D PRO</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;user-select:none;font-family:'Segoe UI',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;font-family:sans-serif}
 body{overflow:hidden;background:#0f172a}
 canvas{display:block;width:100vw;height:100vh}
-#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:900;font-size:18px;text-shadow:2px 2px 4px #000;z-index:10}
+#hud{position:fixed;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;color:#fff;font-weight:900;font-size:17px;text-shadow:2px 2px 4px #000;z-index:10}
 .badge{background:rgba(15,23,42,0.75);border:2px solid #38bdf8;padding:5px 14px;border-radius:20px}
-#jet{position:fixed;top:54px;left:14px;color:#fbbf24;font-weight:900;font-size:15px;text-shadow:2px 2px 4px #000;display:none;z-index:10}
+#jet{position:fixed;top:52px;left:14px;color:#fbbf24;font-weight:900;font-size:15px;text-shadow:2px 2px 4px #000;display:none;z-index:10}
 #tip{position:fixed;bottom:14px;width:100%;text-align:center;color:#fff;font-size:12px;font-weight:700;text-shadow:1px 1px 3px #000;z-index:10}
 #over{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;flex-direction:column;justify-content:center;align-items:center;color:#fff;z-index:20;gap:14px}
-#over h1{font-size:36px;color:#f87171;letter-spacing:1px}
-#over button{background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;border:none;padding:13px 32px;border-radius:28px;font-size:18px;font-weight:900;box-shadow:0 4px 15px rgba(56,189,248,0.5)}
+#over h1{font-size:36px;color:#f87171}
+#over button{background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;border:none;padding:13px 32px;border-radius:28px;font-size:18px;font-weight:900}
 </style>
 </head>
 <body>
@@ -23,7 +23,7 @@ canvas{display:block;width:100vw;height:100vh}
   <div class="badge">🪙 <span id="cn">0</span></div>
 </div>
 <div id="jet">🚀 JETPACK FLYING!</div>
-<div id="tip">Swipe / Arrow Keys • Double Tap / Space: Jetpack</div>
+<div id="tip">Swipe / Arrows • Double Tap / Space: Jetpack</div>
 <div id="over">
   <h1>BUSTED!</h1>
   <p id="final" style="font-size:18px">Score: 0 | Coins: 0</p>
@@ -36,7 +36,6 @@ const c=document.getElementById("c"),ctx=c.getContext("2d");
 let W=c.width=innerWidth,H=c.height=innerHeight;
 addEventListener("resize",()=>{W=c.width=innerWidth;H=c.height=innerHeight});
 
-// Built-in Sound Effects (Zero external files!)
 const AudioCtx=window.AudioContext||window.webkitAudioContext;
 let actx=null;
 function beep(freq,type,dur,vol){
@@ -73,8 +72,6 @@ function spawn(){
   const hasRamp=Math.random()<0.45;
   const cols=["#dc2626","#16a34a","#2563eb","#d97706"];
   trains.push({l:tl,z:1.05,len:0.24,ramp:hasRamp,c:cols.at(Math.floor(Math.random()*cols.length))});
-
-  // Spawn coins either on roof or in another lane
   const cl=hasRamp?tl:(tl+1)%3;
   const cy=jetT>0?1.45:(hasRamp?0.85:0.22);
   for(let i=0;i<5;i++){
@@ -100,7 +97,6 @@ function moveRight(){if(!dead&&lane<2){lane++;beep(320,"sine",0.07,0.08)}}
 function doJump(){if(!dead&&jetT<=0&&!jumping){vy=0.072;jumping=true;sliding=false;sfxJump()}}
 function doSlide(){if(!dead&&jetT<=0&&!sliding){sliding=true;slideT=36;if(jumping)vy=-0.06;beep(190,"sine",0.12,0.1)}}
 
-// Touch & Keyboard Controls (Mobile + CrazyGames PC support)
 let sx=0,sy=0,lastTap=0;
 addEventListener("touchstart",e=>{
   const now=Date.now();
@@ -127,21 +123,18 @@ function drawTrain(t){
   const fw=W*0.24*f.s,fh=H*0.27*f.s;
   const bw=W*0.24*b.s,bh=H*0.27*b.s;
 
-  // Roof (Walkable surface!)
   ctx.fillStyle="#94a3b8";
   ctx.beginPath();
   ctx.moveTo(f.x-fw/2,f.y-fh);ctx.lineTo(f.x+fw/2,f.y-fh);
   ctx.lineTo(b.x+bw/2,b.y-bh);ctx.lineTo(b.x-bw/2,b.y-bh);
   ctx.closePath();ctx.fill();
 
-  // Front Body
   ctx.fillStyle=t.c;
   ctx.fillRect(f.x-fw/2,f.y-fh,fw,fh);
   ctx.strokeStyle="#0f172a";ctx.lineWidth=2*f.s;
   ctx.strokeRect(f.x-fw/2,f.y-fh,fw,fh);
 
   if(t.ramp){
-    // Yellow Climbable Ramp on front of train
     const rf=proj(t.l,Math.max(-0.05,t.z-0.08),0);
     const rfw=W*0.23*rf.s;
     ctx.fillStyle="#facc15";
@@ -151,7 +144,6 @@ function drawTrain(t){
     ctx.closePath();ctx.fill();
     ctx.strokeStyle="#854d0e";ctx.stroke();
   }else{
-    // Windshield & Headlights
     ctx.fillStyle="#bae6fd";
     ctx.fillRect(f.x-fw*0.36,f.y-fh*0.82,fw*0.72,fh*0.32);
     ctx.fillStyle="#fef08a";
@@ -162,28 +154,23 @@ function drawTrain(t){
 
 function drawRunner(x,y,s,swing,isSliding,hasJet){
   const h=(isSliding?48:96)*s,w=42*s;
-  // Legs (animated running stride)
   if(!isSliding){
     ctx.fillStyle="#1e3a8a";
     ctx.fillRect(x-w*0.32,y-h*0.38+swing*8*s,w*0.26,h*0.38);
     ctx.fillRect(x+w*0.06,y-h*0.38-swing*8*s,w*0.26,h*0.38);
-    // Sneakers
     ctx.fillStyle="#ef4444";
     ctx.fillRect(x-w*0.35,y-6*s+swing*8*s,w*0.3,7*s);
     ctx.fillRect(x+w*0.05,y-6*s-swing*8*s,w*0.3,7*s);
   }
-  // Jetpack Flame
   if(hasJet){
     ctx.fillStyle="#f97316";
     ctx.beginPath();ctx.moveTo(x-12*s,y-h*0.35);ctx.lineTo(x+12*s,y-h*0.35);ctx.lineTo(x,y+24*s+Math.random()*14);ctx.fill();
   }
-  // Jacket & Arms
   ctx.fillStyle="#0284c7";
   ctx.fillRect(x-w*0.42,y-h*0.72,w*0.84,h*0.38);
   ctx.fillStyle="#fde047";
   ctx.fillRect(x-w*0.58,y-h*0.7-swing*7*s,w*0.16,h*0.32);
   ctx.fillRect(x+w*0.42,y-h*0.7+swing*7*s,w*0.16,h*0.32);
-  // Head & Red Cap
   ctx.beginPath();ctx.arc(x,y-h*0.84,w*0.35,0,6.28);ctx.fill();
   ctx.fillStyle="#dc2626";
   ctx.fillRect(x-w*0.4,y-h*0.98,w*0.8,h*0.13);
@@ -193,12 +180,10 @@ function loop(){
   requestAnimationFrame(loop);
   const hy=H*0.35;
 
-  // Sky
   const sky=ctx.createLinearGradient(0,0,0,hy);
   sky.addColorStop(0,"#0369a1");sky.addColorStop(1,"#7dd3fc");
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,hy);
 
-  // Horizon City Skyline with Lit Windows
   for(let i=0;i<10;i++){
     const bx=i*(W/9)-15,bh=45+((i*41)%65);
     ctx.fillStyle=i%2===0?"#1e293b":"#312e81";
@@ -209,27 +194,23 @@ function loop(){
     }
   }
 
-  // Side Greenery & Track Bed
   ctx.fillStyle="#15803d";ctx.fillRect(0,hy,W,H-hy);
   ctx.fillStyle="#334155";
   ctx.beginPath();
   ctx.moveTo(W*0.34,hy);ctx.lineTo(W*0.66,hy);ctx.lineTo(W*1.08,H);ctx.lineTo(-W*0.08,H);
   ctx.closePath();ctx.fill();
 
-  // Moving Sleepers, Trees & Street Lights
   for(let z=1;z>0;z-=0.05){
     const sz=(z+(tick*speed)%0.05);
     const p=proj(1,sz,0);
     const rw=W*0.88*p.s;
     ctx.fillStyle="#78350f";ctx.fillRect(W/2-rw/2,p.y,rw,5*p.s);
-    // Trees on sides
     const txL=W/2-rw*0.68,txR=W/2+rw*0.68;
     ctx.fillStyle="#166534";
     ctx.beginPath();ctx.arc(txL,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
     ctx.beginPath();ctx.arc(txR,p.y-22*p.s,18*p.s,0,6.28);ctx.fill();
   }
 
-  // 3 Steel Rails
   for(let l=0;l<3;l++){
     const p1=proj(l,1,0),p2=proj(l,0,0);
     [-0.07,0.07].forEach(off=>{
@@ -238,7 +219,6 @@ function loop(){
     });
   }
 
-  // Check if player is on top of a Train Roof!
   let onRoof=false;
   trains.forEach(t=>{
     if(t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
@@ -259,3 +239,29 @@ function loop(){
       if(jetT<=0)document.getElementById("jet").style.display="none";
     }else if(jumping||jumpY>groundY){
       jumpY+=vy;vy-=0.0046;
+      if(jumpY<=groundY){jumpY=groundY;jumping=false;vy=0}
+    }
+    if(sliding){slideT--;if(slideT<=0)sliding=false}
+
+    spawnT++;
+    if(spawnT>Math.max(34,68-Math.floor(score/120))){spawn();spawnT=0}
+  }
+
+  trains.sort((a,b)=>b.z-a.z);
+  for(let i=trains.length-1;i>=0;i--){
+    const t=trains.at(i);
+    if(!dead)t.z-=speed;
+    drawTrain(t);
+    if(!dead&&t.l===lane&&t.z<0.06&&t.z+t.len>-0.04){
+      if(!t.ramp&&jumpY<0.62){
+        dead=true;guardZ=0.02;sfxBust();
+        document.getElementById("final").innerText="Score: "+Math.floor(score/3)+" | Coins: "+coins;
+        document.getElementById("over").style.display="flex";
+      }
+    }
+    if(t.z+t.len<-0.15)trains.splice(i,1);
+  }
+
+  for(let i=coinList.length-1;i>=0;i--){
+    const cn=coinList.at(i);
+    if(!dead)cn.z-=speed;
